@@ -175,6 +175,7 @@ export class World {
   private distanceScale = 1;
   private nudge = 0;
   private smoothTail = 0;
+  private bridges: { d0: number; d1: number }[] = [];
   renderScale = 1;
   width = 1;
   height = 1;
@@ -255,14 +256,31 @@ export class World {
     for (const v of this.ground.material.uniforms.uBridges!.value as Vector4[]) v.set(0, 0, 0, 0);
     this.setFork(0, 0);
     for (const s of this.propSlots) s.d = -999;
+    this.bridges = [];
   }
 
   setBridges(list: { d0: number; d1: number }[]): void {
     const arr = this.ground.material.uniforms.uBridges!.value as Vector4[];
+    let changed = false;
     arr.forEach((v, i) => {
       const b = list[i];
-      v.set(b ? b.d0 : 0, b ? b.d1 : 0, 0, 0);
+      const x = b ? b.d0 : 0;
+      const y = b ? b.d1 : 0;
+      if (v.x !== x || v.y !== y) changed = true;
+      v.set(x, y, 0, 0);
     });
+    this.bridges = list.map((b) => ({ ...b }));
+    // No trees standing in the river.
+    if (changed) {
+      this.propSlots.forEach((p, i) => {
+        if (this.inWater(p.d)) this.placeProp(i);
+      });
+      this.props.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  private inWater(d: number): boolean {
+    return this.bridges.some((b) => d >= b.d0 - 2 && d <= b.d1 + 2);
   }
 
   setFork(d0: number, d1: number): void {
@@ -301,7 +319,7 @@ export class World {
     // Keep ~13.5 road units across the narrow axis at the squad's distance.
     const halfTan = Math.tan((this.camera.fov * Math.PI) / 360) * aspect;
     const needed = 7.2 / halfTan;
-    this.distanceScale = Math.max(1, needed / 17.5);
+    this.distanceScale = Math.max(1, needed / 14);
   }
 
   applyPixelRatio(): void {
@@ -325,11 +343,15 @@ export class World {
     // crowd, or a column on a bridge) pulls the camera back to keep its tail in view.
     const tail = Math.min(10, squadLen) * 0.55;
     this.smoothTail += (tail - this.smoothTail) * Math.min(1, dt * 1.5);
-    const pos = new Vector3(leaderX * 0.3, (12 + lift + this.smoothTail * 0.6) * s, -d + (12.5 + this.smoothTail) * s + this.nudge * 0.6);
-    const look = new Vector3(leaderX * 0.45, 0, -d - 7);
+    const pos = new Vector3(leaderX * 0.3, (9.6 + lift + this.smoothTail * 0.7) * s, -d + (10 + this.smoothTail) * s + this.nudge * 0.6);
+    const look = new Vector3(leaderX * 0.45, 0, -d - 8);
     if (finale) {
-      const fp = new Vector3(0, 6.5 * s, -finale.d + 13 * s);
-      const fl = new Vector3(0, 4.6, -finale.d - 6);
+      // Frame the whole 14-wide picture whatever the screen's shape, picture in the upper
+      // part so the waving squad and the results card fit below it.
+      const halfW = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect;
+      const dist = Math.max(16, 8.6 / halfW);
+      const fp = new Vector3(0, 6.2, -finale.d + dist);
+      const fl = new Vector3(0, this.camera.aspect < 1 ? 3.2 : 4.4, -finale.d);
       pos.lerp(fp, finale.k);
       look.lerp(fl, finale.k);
     }
@@ -365,11 +387,7 @@ export class World {
           }
         }
         this.props.setColorAt(i, this.propColors[i]!);
-        this.tmp.position.set(slot.x, 0, -slot.d);
-        this.tmp.scale.setScalar(slot.scale);
-        this.tmp.rotation.set(0, h * 6, 0);
-        this.tmp.updateMatrix();
-        this.props.setMatrixAt(i, this.tmp.matrix);
+        this.placeProp(i);
         dirty = true;
       }
     }
@@ -377,6 +395,15 @@ export class World {
       this.props.instanceMatrix.needsUpdate = true;
       if (this.props.instanceColor) this.props.instanceColor.needsUpdate = true;
     }
+  }
+
+  private placeProp(i: number): void {
+    const slot = this.propSlots[i]!;
+    this.tmp.position.set(slot.x, 0, -slot.d);
+    this.tmp.scale.setScalar(this.inWater(slot.d) ? 0 : slot.scale);
+    this.tmp.rotation.set(0, hash(i * 3.1 + slot.d) * 6, 0);
+    this.tmp.updateMatrix();
+    this.props.setMatrixAt(i, this.tmp.matrix);
   }
 
   render(): void {

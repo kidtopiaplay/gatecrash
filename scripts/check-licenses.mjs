@@ -6,12 +6,16 @@
 //   3. The built output contains no live external URL loads (no CDN, no fonts, no
 //      telemetry). Inert occurrences (license comments, minified error URLs) must be
 //      allowlisted below with a reason, per house policy.
+//   4. The full bundle stays below the design's 2 MiB byte budget.
 //
 //   node scripts/check-licenses.mjs
 //
 // Run from the repo root (it is the last step of `npm run build`). Checks dist/ too when it exists.
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
+import { gzipSync } from 'node:zlib';
+
+const BUDGET_BYTES = 2 * 1024 * 1024;
 
 // MPL-2.0 is accepted only because lightningcss (Vite's CSS minifier) is a build tool:
 // nothing of it ships to players. Every runtime dependency is MIT (three).
@@ -125,8 +129,12 @@ console.log(`asset gate: ${filesSeen} source files scanned`);
 
 if (existsSync('dist')) {
   let distFiles = 0;
+  let raw = 0;
+  let gzip = 0;
   walk('dist', (file) => {
     distFiles++;
+    raw += statSync(file).size;
+    gzip += gzipSync(readFileSync(file)).length;
     const ext = extname(file).toLowerCase();
     if (!['.js', '.html', '.css', '.json'].includes(ext)) return;
     const text = readFileSync(file, 'utf8');
@@ -139,6 +147,8 @@ if (existsSync('dist')) {
     }
   });
   console.log(`network gate: ${distFiles} dist files scanned`);
+  console.log(`byte budget: ${(raw / 1024).toFixed(1)} KiB raw, ${(gzip / 1024).toFixed(1)} KiB gzip (limit ${BUDGET_BYTES / 1024} KiB raw)`);
+  if (raw >= BUDGET_BYTES) failures.push(`dist/ is ${raw} bytes, at or above the ${BUDGET_BYTES}-byte budget`);
 } else {
   console.log('network gate: no dist/ yet (build first to scan it)');
 }

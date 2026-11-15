@@ -48,12 +48,12 @@ export class BlockView {
     this.texture = new CanvasTexture(this.canvas);
     this.texture.colorSpace = SRGBColorSpace;
     const mat = new MeshToonMaterial({ map: this.texture, color: '#ffffff' });
-    const box = new BoxGeometry(1, 1.5, 1.5);
-    box.translate(0, 0.75, 0);
+    const box = new BoxGeometry(1, 2, 1.4);
+    box.translate(0, 1, 0);
     this.mesh = new Mesh(box, mat);
     this.outline = new Mesh(box, outlineMaterial(0.05));
-    const potGeo = new CylinderGeometry(0.62, 0.5, 1.3, 16);
-    potGeo.translate(0, 0.65, 0);
+    const potGeo = new CylinderGeometry(0.62, 0.5, 1.7, 16);
+    potGeo.translate(0, 0.85, 0);
     this.pot = new Mesh(potGeo, mat);
     this.potOutline = new Mesh(potGeo, outlineMaterial(0.05));
     this.group.add(this.outline, this.mesh, this.potOutline, this.pot);

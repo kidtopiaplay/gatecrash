@@ -175,6 +175,16 @@ try {
     check('P pauses', (await state(page)).overlay === 'pause');
     await page.keyboard.press('Escape');
     check('Esc resumes', (await state(page)).screen === 'play');
+    // A drag captured before pause must not keep steering behind the pause menu.
+    await page.mouse.move(640, 650);
+    await page.mouse.down();
+    await page.keyboard.press('p');
+    const pausedX = (await state(page)).leaderX;
+    await page.mouse.move(1000, 650);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.mouse.up();
+    check('pausing cancels a captured drag', Math.abs((await state(page)).leaderX - pausedX) < 0.1);
     const m0 = (await state(page)).muted;
     await page.keyboard.press('m');
     check('M toggles sound', (await state(page)).muted === !m0);

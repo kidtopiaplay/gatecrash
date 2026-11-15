@@ -9,7 +9,7 @@ import { SaveSlot, recordLevel, unlockedUpTo, type Settings } from './save.js';
 import { steerToward, targetX, type Policy } from './sim/autopilot.js';
 import { resumeSession } from './sim/dials.js';
 import { Run, type RunEvent } from './sim/run.js';
-import { Ui } from './ui/ui.js';
+import { Ui, safeFocus } from './ui/ui.js';
 
 type Screen = 'map' | 'play' | 'pause' | 'results' | 'settings';
 
@@ -101,6 +101,7 @@ export class Game {
   // ---- screens -------------------------------------------------------------------------
 
   startLevel(id: number): void {
+    this.clearInput();
     this.levelId = id;
     const attempt = this.attempts.get(id) ?? 0;
     this.attempts.set(id, attempt + 1);
@@ -117,7 +118,6 @@ export class Game {
     this.screen = 'play';
     this.resultShown = false;
     this.fillStep = 0;
-    this.canvas.focus?.();
   }
 
   private next(): void {
@@ -127,6 +127,7 @@ export class Game {
   }
 
   showMap(): void {
+    this.clearInput();
     this.screen = 'map';
     this.audio.music(false);
     this.ui.showHud(false);
@@ -137,6 +138,7 @@ export class Game {
 
   pause(): void {
     if (this.screen !== 'play') return;
+    this.clearInput();
     this.screen = 'pause';
     this.audio.music(false);
     this.ui.showPause();
@@ -177,7 +179,7 @@ export class Game {
     if (this.screen !== 'settings') return;
     const label = document.activeElement?.getAttribute('aria-label');
     this.ui.showSettings(this.save.data.settings, this.save.data.skill, () => this.closeSettings());
-    if (label) document.querySelector<HTMLElement>(`#settings button[aria-label="${CSS.escape(label)}"]`)?.focus();
+    if (label) safeFocus(document.querySelector<HTMLElement>(`#settings button[aria-label="${CSS.escape(label)}"]`));
   }
 
   toggleMute(): void {
@@ -190,6 +192,18 @@ export class Game {
   }
 
   // ---- input ---------------------------------------------------------------------------
+
+  private clearInput(): void {
+    this.keys.left = this.keys.right = false;
+    if (this.pointer) {
+      try {
+        this.canvas.releasePointerCapture(this.pointer.id);
+      } catch {
+        // The browser may already have cancelled this pointer.
+      }
+      this.pointer = null;
+    }
+  }
 
   private firstInput(): void {
     this.audio.unlock();
@@ -253,7 +267,7 @@ export class Game {
         this.startLevel(this.levelId);
         return;
       }
-      if (this.ui.navigate(e)) e.preventDefault();
+      if (this.ui.keyDefault(e) || this.ui.navigate(e)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => {
       const k = e.key;
@@ -261,7 +275,7 @@ export class Game {
       if (k === 'ArrowRight' || k === 'd' || k === 'D') this.keys.right = false;
     });
     window.addEventListener('blur', () => {
-      this.keys.left = this.keys.right = false;
+      this.clearInput();
     });
     // Drag anywhere: the squad follows the finger's RELATIVE motion, so a thumb never
     // covers it (§10).
@@ -277,7 +291,7 @@ export class Game {
       this.firstInput();
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.pointer || e.pointerId !== this.pointer.id || !this.run) return;
+      if (this.screen !== 'play' || !this.pointer || e.pointerId !== this.pointer.id || !this.run) return;
       const dx = e.clientX - this.pointer.x;
       this.pointer.x = e.clientX;
       // A full-width swipe crosses the road and a bit more.

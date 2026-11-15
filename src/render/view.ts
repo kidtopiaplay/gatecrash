@@ -133,7 +133,7 @@ export class View {
       const b = this.leaveBlock;
       this.squad.resize(run.count, (i) => {
         if (this.leaveMode === 'block' && b) {
-          return { x: b.x + ((i % 5) - 2) * 0.4 * Math.min(1, b.w / 2), y: 1.5 + Math.floor(i / 5) * 0.5, z: -b.d + ((i % 3) - 1) * 0.35 };
+          return { x: b.x + ((i % 5) - 2) * 0.4 * Math.min(1, b.w / 2), y: 2.0 + Math.floor(i / 5) * 0.5, z: -b.d + ((i % 3) - 1) * 0.35 };
         }
         const side = i % 2 ? 1 : -1;
         return { x: side * (ROAD_HALF + 0.9 + (i % 4) * 0.45), y: 0, z: -run.d + 3 + Math.floor(i / 2) * 0.5 };
@@ -194,8 +194,8 @@ export class View {
       let x = b.x;
       if (b.state === 'clipped') {
         v.skid = Math.min(1, v.skid + dt * 2.5);
-        x += v.skidDir * smooth(v.skid) * 2.2;
-        v.group.rotation.y = v.skidDir * smooth(v.skid) * 0.5;
+        x += v.skidDir * smooth(v.skid) * 0.9;
+        v.group.rotation.y = v.skidDir * smooth(v.skid) * 0.3;
       }
       v.group.position.set(x, 0, -b.d);
       if (v.burstT >= 0) {

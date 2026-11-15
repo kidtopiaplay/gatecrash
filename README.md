@@ -24,6 +24,9 @@ npm run smoke    # after a build: plays the real dist/ in headless Chromium (key
 
 Controls: drag, ← → or A D to steer · P or Esc pause · M sound · R restart.
 
+See [VERIFICATION.md](./VERIFICATION.md) for the checks performed, measured bundle size,
+visual review and the standalone release's scope.
+
 ## License
 
 - Noncommercial use (personal, study, hobby, evaluation, noncommercial

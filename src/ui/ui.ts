@@ -51,6 +51,28 @@ function stars(n: number): HTMLElement {
   return wrap;
 }
 
+/**
+ * Focus without tripping the frame's permissions policy. Inside the site's sandboxed
+ * iframe, focus() with no user activation is refused and logged as a console error, so it
+ * is only called when the page is top-level or the user has just acted; otherwise the
+ * button becomes the menu's default and the first key press lands on it (see Ui.keyDefault).
+ */
+export function safeFocus(el: HTMLElement | null | undefined): boolean {
+  if (!el) return false;
+  const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+  let top = true;
+  try {
+    top = window.top === window;
+  } catch {
+    top = false;
+  }
+  if (top || !activation || activation.isActive) {
+    el.focus();
+    return true;
+  }
+  return false;
+}
+
 /** Arrow keys move focus among the buttons of the open menu (keyboard-only Chromebooks). */
 export function arrowNav(container: HTMLElement, e: KeyboardEvent): boolean {
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return false;
@@ -58,7 +80,8 @@ export function arrowNav(container: HTMLElement, e: KeyboardEvent): boolean {
   if (!items.length) return false;
   const i = items.indexOf(document.activeElement as HTMLElement);
   if (i < 0) {
-    items[0]!.focus();
+    const def = container.querySelector<HTMLElement>('[data-default]') ?? items[0]!;
+    def.focus();
     return true;
   }
   const cur = items[i]!.getBoundingClientRect();
@@ -208,7 +231,23 @@ export class Ui {
     this.overlay = el;
     this.overlayName = name;
     document.body.append(el);
-    (focus ?? el.querySelector<HTMLElement>('button'))?.focus();
+    const target = focus ?? el.querySelector<HTMLElement>('button');
+    target?.setAttribute('data-default', '');
+    safeFocus(target);
+  }
+
+  /**
+   * Enter or Space with nothing focused (focus was refused in a sandboxed frame): press the
+   * menu's default button, so keyboard play never depends on focus() having worked.
+   */
+  keyDefault(e: KeyboardEvent): boolean {
+    if (!this.overlay || (e.key !== 'Enter' && e.key !== ' ')) return false;
+    const active = document.activeElement;
+    if (active && active !== document.body && this.overlay.contains(active)) return false;
+    const def = this.overlay.querySelector<HTMLElement>('[data-default]');
+    if (!def) return false;
+    def.click();
+    return true;
   }
 
   /** Arrow-key focus movement for the open overlay. */
